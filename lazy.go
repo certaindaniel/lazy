@@ -72,6 +72,7 @@ func run(c *cli.Context) error {
 	if config.output == "" {
 		config.output = defaultOutput
 	}
+	config.output = expandHome(config.output)
 
 	if _, err := exec.LookPath("youtube-dl"); err != nil {
 		return cli.NewExitError("error: youtube-dl not found in PATH, install it first (macOS: brew install youtube-dl ffmpeg)", 1)
@@ -112,4 +113,21 @@ func mp3() error {
 	fmt.Printf("\nout:\n%s\nerr:\n%s\n", outStr, errStr)
 
 	return nil
+}
+
+// expandHome expands a leading "~" or "~/" to the user home directory.
+// Shells only expand an unquoted ~, so the default "~/Downloads/mp3"
+// and a quoted -o "~/Music" would otherwise reach youtube-dl literally.
+func expandHome(path string) string {
+	if path != "~" && !strings.HasPrefix(path, "~/") {
+		return path
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return path
+	}
+	if path == "~" {
+		return home
+	}
+	return filepath.Join(home, path[2:])
 }
